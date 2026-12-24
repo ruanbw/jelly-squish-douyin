@@ -104,7 +104,7 @@ export function createDetail(core) {
     const hit = core.pickToy(info.cssX, info.cssY);
     if (hit) {
       activePointer = info.pointerId;
-      press = { a: hit.toy, hit, t0: performance.now(), x0: info.cssX, y0: info.cssY, mode: 'press', dir: hit.dir };
+      press = { a: hit.toy, hit: hit.hit, t0: performance.now(), x0: info.cssX, y0: info.cssY, mode: 'press', dir: hit.dir };
       core.heldToy = hit.toy;
       sfx.squish(hit.toy.data.pitch, 0.35);
       return;

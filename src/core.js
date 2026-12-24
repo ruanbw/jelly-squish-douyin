@@ -1054,7 +1054,7 @@ export function createCore(canvas) {
   hintText = HINTS.squish;
   hintShownAt = performance.now();
   hintFadeAt = hintShownAt + 9000;
-  dropInitial(280);
+  dropInitial(0);
 
   core.debug = {
     quality: () => ({ id: QUALITY_LEVELS[qualityLevel].id, level: qualityLevel, pixelRatio: renderer.getPixelRatio(), locked: qualityLocked }),

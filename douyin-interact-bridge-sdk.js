@@ -110,6 +110,27 @@
   };
   window.dy = dy;
 
+  // 本地浏览器调试用：右下角浮一个场景切换按钮（正式打包时由 CLI 自带 SDK 替换本文件，不会进入产物）
+  try {
+    var btn = document.createElement('button');
+    btn.id = 'dy-dev-scene-switch';
+    btn.textContent = '模拟：进入详情';
+    btn.style.cssText = 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:9999;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.8);background:rgba(156,35,96,.86);color:#fff;font:600 13px sans-serif;cursor:pointer;';
+    btn.addEventListener('click', function () {
+      var next = scene === 'detail' ? 'feed' : 'detail';
+      window.__dyDev.setScene(next);
+    });
+    var syncBtn = function () { btn.textContent = scene === 'detail' ? '模拟：返回 Feed' : '模拟：进入详情'; };
+    document.body && document.body.appendChild(btn);
+    var origSet = window.__dyDev && window.__dyDev.setScene;
+    window.addEventListener('load', syncBtn);
+    var mo = new MutationObserver(syncBtn);
+    // 场景变化时由 setScene 通知；简单起见在点击与初始时同步
+    syncBtn();
+    var prevEmit = emitLifecycle;
+    emitLifecycle = function (state) { if (state && state.type === 'scene') syncBtn(); prevEmit(state); };
+  } catch (e) { /* 非浏览器环境跳过 */ }
+
   window.__dyDev = {
     setScene: function (next) {
       scene = next === 'detail' ? 'detail' : 'feed';

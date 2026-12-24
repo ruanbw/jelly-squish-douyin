@@ -283,8 +283,12 @@ export function createCore(canvas) {
   let lastInput = performance.now();
   const localRay = new THREE.Ray();
 
-  function rayAt(x, y) {
+  function setNdcFromClient(x, y) {
     ndc.set((x / viewW()) * 2 - 1, -(y / viewH()) * 2 + 1);
+  }
+
+  function rayAt(x, y) {
+    setNdcFromClient(x, y);
     raycaster.setFromCamera(ndc, camera);
     localRay.copy(raycaster.ray).applyMatrix4(trayInv);
     return localRay;

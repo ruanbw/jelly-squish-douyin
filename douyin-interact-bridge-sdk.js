@@ -121,12 +121,8 @@
       window.__dyDev.setScene(next);
     });
     var syncBtn = function () { btn.textContent = scene === 'detail' ? '模拟：返回 Feed' : '模拟：进入详情'; };
-    document.body && document.body.appendChild(btn);
-    var origSet = window.__dyDev && window.__dyDev.setScene;
-    window.addEventListener('load', syncBtn);
-    var mo = new MutationObserver(syncBtn);
-    // 场景变化时由 setScene 通知；简单起见在点击与初始时同步
-    syncBtn();
+    var attach = function () { if (document.body && !btn.parentNode) { document.body.appendChild(btn); } syncBtn(); };
+    if (document.body) attach(); else document.addEventListener('DOMContentLoaded', attach);
     var prevEmit = emitLifecycle;
     emitLifecycle = function (state) { if (state && state.type === 'scene') syncBtn(); prevEmit(state); };
   } catch (e) { /* 非浏览器环境跳过 */ }

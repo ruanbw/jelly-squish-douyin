@@ -86,11 +86,14 @@ export function createHud() {
   plane.frustumCulled = false;
   hudScene.add(plane);
 
+  // 固定像素画布 + setTransform 适配视口，避免动态修改 CanvasTexture 尺寸导致真机 HUD 冻结
+  const TEX_W = 1560;
+  const TEX_H = 720;
   let canvas = null;
   let ctx = null;
   let texture = null;
-  let pixelW = 0, pixelH = 0;
   let width = 1, height = 1, dpr = 1;
+  let scaleX = 1, scaleY = 1;
   let snapshot = null;
   let sceneName = 'feed';
   let state = null;
@@ -134,8 +137,8 @@ export function createHud() {
   function ensureCanvas() {
     if (canvas) return;
     canvas = document.createElement('canvas');
-    canvas.width = 2;
-    canvas.height = 2;
+    canvas.width = TEX_W;
+    canvas.height = TEX_H;
     ctx = canvas.getContext('2d');
     texture = makeTexture();
     plane.material.map = texture;
@@ -156,20 +159,10 @@ export function createHud() {
     width = Math.max(1, w);
     height = Math.max(1, h);
     dpr = clamp(ratio || 1, 1, 1.5);
-    const pw = Math.max(2, Math.round(width * dpr));
-    const ph = Math.max(2, Math.round(height * dpr));
-    if (pw !== pixelW || ph !== pixelH) {
-      pixelW = pw;
-      pixelH = ph;
-      canvas.width = pw;
-      canvas.height = ph;
-      if (texture) texture.dispose();
-      texture = makeTexture();
-      plane.material.map = texture;
-      plane.material.needsUpdate = true;
-      layout = null;
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    scaleX = TEX_W / width;
+    scaleY = TEX_H / height;
+    layout = null;
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     dirty = true;
   }
 
@@ -583,7 +576,7 @@ export function createHud() {
 
   function draw(now) {
     if (!ctx || !layout || !state) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     ctx.clearRect(0, 0, width, height);
     if (layout.brand) drawBrand(layout.brand);
     if (layout.tabs) drawTabs(layout.tabs);

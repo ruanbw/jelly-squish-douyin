@@ -1,5 +1,5 @@
 // 统一把触摸 / 指针事件换算为画布归一化坐标（0..1）和视口 CSS 像素坐标。
-// 互动内容容器里页面元素没有布局，显示尺寸回退到 window.innerWidth / innerHeight。
+// 互动内容容器里页面元素没有布局，画布铺满整个视口，显示尺寸直接取 window 视口。
 export function pointerToCanvasUV(event, canvas) {
   if (!event || !canvas) return null;
   var ux;
@@ -8,15 +8,10 @@ export function pointerToCanvasUV(event, canvas) {
     ux = event.canvasX / canvas.width;
     uy = event.canvasY / canvas.height;
   } else {
-    var rect = typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : null;
     var vw = window.innerWidth || 1;
     var vh = window.innerHeight || 1;
-    var dw = (rect && rect.width > 0 ? rect.width : 0) || canvas.clientWidth || vw;
-    var dh = (rect && rect.height > 0 ? rect.height : 0) || canvas.clientHeight || vh;
-    var left = rect && isFinite(rect.left) ? rect.left : 0;
-    var top = rect && isFinite(rect.top) ? rect.top : 0;
-    ux = ((event.clientX ?? 0) - left) / dw;
-    uy = ((event.clientY ?? 0) - top) / dh;
+    ux = (event.clientX ?? 0) / vw;
+    uy = (event.clientY ?? 0) / vh;
   }
   if (!isFinite(ux) || !isFinite(uy)) return null;
   var vw2 = window.innerWidth || 1;

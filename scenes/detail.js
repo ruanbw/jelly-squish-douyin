@@ -8,6 +8,29 @@ const HINTS = {
 
 function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
 
+function screenAngle() {
+  try {
+    if (typeof screen !== 'undefined' && screen.orientation && typeof screen.orientation.angle === 'number') {
+      return ((screen.orientation.angle % 360) + 360) % 360;
+    }
+    if (typeof window !== 'undefined' && typeof window.orientation === 'number') {
+      return ((window.orientation % 360) + 360) % 360;
+    }
+  } catch (e) { /* ignore */ }
+  return 0;
+}
+
+// Device-frame beta/gamma tilt needs remapping to the current UI axes: portrait uses
+// (gamma -> x, beta -> z); landscape swaps the axes at 90/270 degrees and flips both at 180.
+function screenTiltAxes(beta, gamma, angle) {
+  switch (angle) {
+    case 90: return { x: beta, z: -gamma };
+    case 180: return { x: -gamma, z: -beta };
+    case 270: return { x: -beta, z: gamma };
+    default: return { x: gamma, z: beta };
+  }
+}
+
 // 详情页场景：完整玩法（按住压扁 / 拖拽拉长 / 空地撒糖 / 托盘倾斜 / 戳泡泡 / 双指转视角）。
 export function createDetail(core) {
   let mounted = false;
@@ -42,14 +65,22 @@ export function createDetail(core) {
 
   function requestPhoneTilt() {
     if (phone || typeof DeviceOrientationEvent === 'undefined') return;
-    phone = { beta0: null, gamma0: null, handler: null };
+    phone = { x0: null, z0: null, angle: null, handler: null };
     const listen = () => {
       const handler = (e) => {
-        if (e.beta == null) return;
-        if (phone.beta0 == null) { phone.beta0 = e.beta; phone.gamma0 = e.gamma; }
+        if (e.beta == null || e.gamma == null) return;
+        const angle = screenAngle();
+        if (phone.angle !== angle) {
+          // Orientation changed: re-baseline on the next reading so the tray does not jump.
+          phone.angle = angle;
+          phone.x0 = null;
+          phone.z0 = null;
+        }
+        const raw = screenTiltAxes(e.beta, e.gamma, angle);
+        if (phone.x0 == null) { phone.x0 = raw.x; phone.z0 = raw.z; }
         const k = Math.PI / 180;
-        const x = clamp(-(e.gamma - phone.gamma0) * k, -MAX_TILT * 0.5, MAX_TILT * 0.5);
-        const z = clamp(-(e.beta - phone.beta0) * k, -MAX_TILT * 0.5, MAX_TILT * 0.5);
+        const x = clamp(-(raw.x - phone.x0) * k, -MAX_TILT * 0.5, MAX_TILT * 0.5);
+        const z = clamp(-(raw.z - phone.z0) * k, -MAX_TILT * 0.5, MAX_TILT * 0.5);
         core.setPhoneTilt(x, z);
       };
       window.addEventListener('deviceorientation', handler);

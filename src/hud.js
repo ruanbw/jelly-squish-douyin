@@ -86,14 +86,19 @@ export function createHud() {
   plane.frustumCulled = false;
   hudScene.add(plane);
 
-  // 固定像素画布 + setTransform 适配视口，避免动态修改 CanvasTexture 尺寸导致真机 HUD 冻结
-  const TEX_W = 1560;
-  const TEX_H = 720;
+  // 固定像素画布 + setTransform 适配视口，避免动态修改 CanvasTexture 尺寸导致真机 HUD 冻结。
+  // 纹理按横屏 1560x720 基准、首次创建时按 dpr 固定放大；竖屏时旋转 HUD 平面 90° 复用同一
+  // 纹理，让两个方向的 texel 密度一致，不再被非等比拉伸。
+  const BASE_TEX_W = 1560;
+  const BASE_TEX_H = 720;
+  let TEX_W = BASE_TEX_W;
+  let TEX_H = BASE_TEX_H;
   let canvas = null;
   let ctx = null;
   let texture = null;
   let width = 1, height = 1, dpr = 1;
-  let scaleX = 1, scaleY = 1;
+  let rotated = false;
+  let pxPerCss = 1;
   let snapshot = null;
   let sceneName = 'feed';
   let state = null;
@@ -136,6 +141,8 @@ export function createHud() {
 
   function ensureCanvas() {
     if (canvas) return;
+    TEX_W = Math.round(BASE_TEX_W * dpr);
+    TEX_H = Math.round(BASE_TEX_H * dpr);
     canvas = document.createElement('canvas');
     canvas.width = TEX_W;
     canvas.height = TEX_H;
@@ -143,6 +150,30 @@ export function createHud() {
     texture = makeTexture();
     plane.material.map = texture;
     plane.material.needsUpdate = true;
+  }
+
+  function applyTransform() {
+    if (!ctx) return;
+    if (rotated) {
+      // 平面绕 z 轴 +90°：屏幕 x -> 画布 +y，屏幕 y -> 画布 -x
+      ctx.setTransform(0, TEX_H / width, -TEX_W / height, 0, TEX_W, 0);
+    } else {
+      ctx.setTransform(TEX_W / width, 0, 0, TEX_H / height, 0, 0);
+    }
+  }
+
+  // 阴影的模糊与偏移按画布像素计、不受 CTM 影响，所以用 pxPerCss 把 CSS 像素换算过去，
+  // 竖屏时随 HUD 平面一起旋转偏移方向。
+  function setShadow(blurCss, offsetYCss, s) {
+    const k = pxPerCss * s;
+    ctx.shadowBlur = blurCss * k;
+    if (rotated) {
+      ctx.shadowOffsetX = -offsetYCss * k;
+      ctx.shadowOffsetY = 0;
+    } else {
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = offsetYCss * k;
+    }
   }
 
   function makeTexture() {
@@ -155,14 +186,15 @@ export function createHud() {
   }
 
   function resize(w, h, ratio) {
-    ensureCanvas();
     width = Math.max(1, w);
     height = Math.max(1, h);
     dpr = clamp(ratio || 1, 1, 1.5);
-    scaleX = TEX_W / width;
-    scaleY = TEX_H / height;
+    ensureCanvas();
+    rotated = height > width;
+    plane.rotation.z = rotated ? Math.PI / 2 : 0;
+    pxPerCss = TEX_W / Math.max(width, height);
     layout = null;
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    applyTransform();
     dirty = true;
   }
 
@@ -333,8 +365,7 @@ export function createHud() {
   function drawGlass(rect, radius) {
     ctx.save();
     ctx.shadowColor = COLORS.shadow;
-    ctx.shadowBlur = 16 * rect.s;
-    ctx.shadowOffsetY = 5 * rect.s;
+    setShadow(8.7, 2.7, rect.s);
     roundRect(ctx, rect.x, rect.y, rect.w, rect.h, radius);
     ctx.fillStyle = COLORS.glass;
     ctx.fill();
@@ -414,8 +445,7 @@ export function createHud() {
     if (hl) {
       ctx.save();
       ctx.shadowColor = 'rgba(156,35,96,0.35)';
-      ctx.shadowBlur = 8 * t.s;
-      ctx.shadowOffsetY = 3 * t.s;
+      setShadow(4.3, 1.6, t.s);
       const grad = ctx.createLinearGradient(hl.x, hl.y, hl.x + hl.w, hl.y + hl.h);
       grad.addColorStop(0, '#b8337a');
       grad.addColorStop(1, '#9c2360');
@@ -576,7 +606,7 @@ export function createHud() {
 
   function draw(now) {
     if (!ctx || !layout || !state) return;
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    applyTransform();
     ctx.clearRect(0, 0, width, height);
     if (layout.brand) drawBrand(layout.brand);
     if (layout.tabs) drawTabs(layout.tabs);

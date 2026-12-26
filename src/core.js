@@ -880,9 +880,16 @@ export function createCore(canvas) {
   }
 
   let perfTime = 0, perfFrames = 0, perfCooldown = 5, slowStreak = 0;
+  let resizeQuietUntil = 0;
   const SLOW_FRAME = 1 / 29;
   function adaptQuality(rawDt) {
     if (core.state.visible === false || qualityLocked) return;
+    if (performance.now() < resizeQuietUntil) {
+      perfTime = 0;
+      perfFrames = 0;
+      slowStreak = 0;
+      return;
+    }
     perfCooldown -= rawDt;
     if (rawDt > 0.12) return;
     perfTime += rawDt;
@@ -1009,11 +1016,13 @@ export function createCore(canvas) {
     applyQuality(qualityLevel);
   }
   core.resize = () => {
+    // Resizing reallocates composer targets; ignore those slow frames in quality adaptation so
+    // rotation jank does not permanently drop the quality tier.
+    resizeQuietUntil = performance.now() + 1500;
     updateView();
     env.fitBackground();
     updateFraming();
   };
-  on(window, 'resize', () => { core.resize(); });
 
   // camera framing inside the safe area (setViewOffset shifts the picture centre; fov widens when
   // the free box is small so the whole tray stays visible in Feed/Detail safe regions)

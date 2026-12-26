@@ -144,10 +144,19 @@ dy.onLifecycleChange(onLifecycle);
 const safeSub = dy.watchSafeArea((next) => {
   snapshot = next;
   syncHudState();
-  if (active) relayout();
+  if (active) queueRelayout();
 });
 
-window.addEventListener('resize', () => relayout());
+let relayoutQueued = false;
+function queueRelayout() {
+  if (relayoutQueued) return;
+  relayoutQueued = true;
+  const run = () => { relayoutQueued = false; relayout(); };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+  else setTimeout(run, 16);
+}
+
+window.addEventListener('resize', () => queueRelayout());
 
 function extractInfo(e) {
   const uv = pointerToCanvasUV(e, canvas);

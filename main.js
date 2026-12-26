@@ -39,19 +39,38 @@ let readySent = false;
 core.setPostRender((renderer) => hud.render(renderer));
 core.subscribeHud(() => syncHudState());
 
+function refreshSafeArea() {
+  try {
+    if (typeof dy !== 'undefined' && typeof dy.refreshSafeArea === 'function') dy.refreshSafeArea();
+  } catch (err) { /* ignore */ }
+}
+
+// 宿主推送的 safeArea/avoidAreas 可能还是旧方向的；宽高与当前视口不一致时先退回默认安全区，
+// 等刷新后的快照到达再按新方向布局。
+function currentSnapshot() {
+  if (!snapshot) return null;
+  const w = window.innerWidth || 1;
+  const h = window.innerHeight || 1;
+  if (typeof snapshot.width === 'number' && typeof snapshot.height === 'number') {
+    if (Math.abs(snapshot.width - w) > 1 || Math.abs(snapshot.height - h) > 1) return null;
+  }
+  return snapshot;
+}
+
 function syncHudState() {
-  hud.setState(snapshot, wantedScene, core.getHudState());
+  hud.setState(currentSnapshot(), wantedScene, core.getHudState());
 }
 
 function relayout() {
   const w = window.innerWidth || 1;
   const h = window.innerHeight || 1;
-  core.applyFraming(snapshot, wantedScene);
+  const snap = currentSnapshot();
+  core.applyFraming(snap, wantedScene);
   core.resize();
   hud.resize(w, h, window.devicePixelRatio || 1);
-  hud.setState(snapshot, wantedScene, core.getHudState());
+  hud.setState(snap, wantedScene, core.getHudState());
   hud.forceLayout();
-  if (active && active.layout) active.layout(snapshot);
+  if (active && active.layout) active.layout(snap);
   // core.resize() resets the drawing buffer; redraw once so a resize while paused (loop stopped)
   // does not leave the canvas blank and the HUD hit rects stale.
   core.renderOnce();
@@ -129,7 +148,8 @@ function onLifecycle(state) {
     visible = true;
     core.setVisible(true);
     // The viewport or orientation may have changed while hidden without a resize event;
-    // re-run layout for the already mounted scene before syncing scene state.
+    // refresh the safe area and re-run layout for the already mounted scene.
+    refreshSafeArea();
     if (active) relayout();
     syncScene();
     return;
@@ -156,7 +176,12 @@ function queueRelayout() {
   else setTimeout(run, 16);
 }
 
-window.addEventListener('resize', () => queueRelayout());
+function onViewportChange() {
+  refreshSafeArea();
+  queueRelayout();
+}
+window.addEventListener('resize', onViewportChange);
+window.addEventListener('orientationchange', onViewportChange);
 
 function extractInfo(e) {
   const uv = pointerToCanvasUV(e, canvas);

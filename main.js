@@ -35,6 +35,7 @@ let active = null;
 let detailScene = null;
 let detailPromise = null;
 let readySent = false;
+let relayoutQueued = false;
 
 core.setPostRender((renderer) => hud.render(renderer));
 core.subscribeHud(() => syncHudState());
@@ -167,15 +168,15 @@ function onLifecycle(state) {
   syncHudState();
   syncScene();
 }
-dy.onLifecycleChange(onLifecycle);
-
 const safeSub = dy.watchSafeArea((next) => {
   snapshot = next;
   syncHudState();
   if (active) queueRelayout();
 });
 
-let relayoutQueued = false;
+// 先拿到安全区快照再挂生命周期，首帧就按宿主安全区布局。
+dy.onLifecycleChange(onLifecycle);
+
 function queueRelayout() {
   if (relayoutQueued) return;
   relayoutQueued = true;

@@ -48,7 +48,9 @@ export function createCore(canvas) {
   // ---------- renderer ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-  renderer.setSize(viewW(), viewH());
+  // updateStyle=false: keep the CSS size from the page (100% of the viewport) so rotation and
+  // resize don't leave the canvas stuck at the initial pixel dimensions.
+  renderer.setSize(viewW(), viewH(), false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.88;

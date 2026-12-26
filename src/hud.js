@@ -261,18 +261,32 @@ export function createHud() {
     const brand = avoid({ x: boxRect.x + pad, y: boxRect.y + pad, w: brandW, h: brandH, s, iconSize, titleSize: brandTitleSize, subSize: brandSubSize });
     items.brand = brand;
 
+    // --- detail top-right buttons ---
+    if (sceneName === 'detail') {
+      const d = Math.max(42, 42 * s);
+      const gap = 9 * s;
+      const reset = { x: boxRect.x + boxRect.w - pad - d, y: boxRect.y + pad, w: d, h: d, s };
+      const pause = { x: reset.x - gap - d, y: reset.y, w: d, h: d, s };
+      items.pause = avoid(pause);
+      items.reset = avoid(reset);
+    }
+
     // --- mode tabs (detail only, top-center) ---
     if (sceneName === 'detail') {
       const mw = Math.max(176 * s, Math.min(232 * s, boxRect.w * 0.34));
       const mh = Math.max(40, 42 * s);
       const mx = clamp(boxRect.x + (boxRect.w - mw) / 2, boxRect.x + pad, boxRect.x + boxRect.w - pad - mw);
       let my = boxRect.y + pad;
-      // If it collides with brand at top, move below the top row.
-      const topRowBottom = Math.max(brand.y + brand.h, my + mh);
-      if (mx < brand.x + brand.w + 8 && mx + mw > brand.x - 8) my = Math.min(boxRect.y + boxRect.h - mh, topRowBottom + 6 * s);
+      // If the centered tabs collide with brand or the top-right buttons (narrow portrait), move
+      // the tabs below the whole top row.
+      const topRow = [brand, items.pause, items.reset].filter(Boolean);
+      const collides = topRow.some((r) => mx < r.x + r.w + 8 * s && mx + mw > r.x - 8 * s && my < r.y + r.h + 6 * s && my + mh > r.y - 6 * s);
+      if (collides) {
+        const topRowBottom = Math.max(...topRow.map((r) => r.y + r.h));
+        my = Math.min(boxRect.y + boxRect.h - mh, topRowBottom + 6 * s);
+      }
       const tabs = { x: mx, y: my, w: mw, h: mh, s };
       items.tabs = tabs;
-      items.tabStrip = { x: (tabs.x - brand.x - brand.w) >= -4 ? tabs.x : tabs.x, y: my };
       const mode = state ? state.mode : 'squish';
       const prev = state ? state.prevMode : mode;
       // target highlight rect (inner pill)
@@ -288,16 +302,6 @@ export function createHud() {
         }
       }
       items.tabHighlight = { x: hx, y: tabs.y + inset, w: tabW, h: mh - inset * 2 };
-    }
-
-    // --- detail top-right buttons ---
-    if (sceneName === 'detail') {
-      const d = Math.max(42, 42 * s);
-      const gap = 9 * s;
-      const reset = { x: boxRect.x + boxRect.w - pad - d, y: boxRect.y + pad, w: d, h: d, s };
-      const pause = { x: reset.x - gap - d, y: reset.y, w: d, h: d, s };
-      items.pause = avoid(pause);
-      items.reset = avoid(reset);
     }
 
     // --- status card (bottom-right) ---

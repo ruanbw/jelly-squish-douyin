@@ -1,4 +1,5 @@
 {
   "detailEntry": "scenes/detail.js",
+  "deviceOrientation": "landscape",
   "feedOrientation": "landscape"
 }

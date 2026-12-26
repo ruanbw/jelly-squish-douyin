@@ -128,6 +128,9 @@ function onLifecycle(state) {
   if (state.type === 'show') {
     visible = true;
     core.setVisible(true);
+    // The viewport or orientation may have changed while hidden without a resize event;
+    // re-run layout for the already mounted scene before syncing scene state.
+    if (active) relayout();
     syncScene();
     return;
   }

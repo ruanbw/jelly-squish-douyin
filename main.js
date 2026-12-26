@@ -52,6 +52,9 @@ function relayout() {
   hud.setState(snapshot, wantedScene, core.getHudState());
   hud.forceLayout();
   if (active && active.layout) active.layout(snapshot);
+  // core.resize() resets the drawing buffer; redraw once so a resize while paused (loop stopped)
+  // does not leave the canvas blank and the HUD hit rects stale.
+  core.renderOnce();
 }
 
 function unmountActive() {
@@ -74,7 +77,6 @@ function mountActive(name) {
   });
   scene.mount();
   relayout();
-  core.renderOnce();
   if (!readySent) {
     readySent = true;
     ready();

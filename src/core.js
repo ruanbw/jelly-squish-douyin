@@ -832,6 +832,8 @@ export function createCore(canvas) {
       if (core.state.visible) startLoop();
     }
     notifyHud();
+    // The loop is stopped while paused, so draw once to refresh the HUD (pause -> play icon).
+    if (next) core.renderOnce();
   };
 
   core.setVisible = (visible) => {
@@ -1008,6 +1010,7 @@ export function createCore(canvas) {
   }
   core.resize = () => {
     updateView();
+    env.fitBackground();
     updateFraming();
   };
   on(window, 'resize', () => { core.resize(); });

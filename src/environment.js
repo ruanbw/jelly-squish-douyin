@@ -709,5 +709,5 @@ export function createDreamWorld({ scene, renderer }) {
         fitBackground();
     }
     fitBackground();
-    return { tray, rims, update, keyLight: key };
+    return { tray, rims, update, fitBackground, keyLight: key };
 }

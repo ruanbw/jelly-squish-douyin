@@ -677,6 +677,6 @@ export function createHud() {
     tick,
     render,
     hitTest,
-    forceLayout() { layout = null; dirty = true; },
+    forceLayout() { layout = null; dirty = true; computeLayout(); },
   };
 }

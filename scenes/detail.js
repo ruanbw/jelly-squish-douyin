@@ -54,6 +54,21 @@ export function createDetail(core) {
     core.heldToy = null;
   }
 
+  // Rotation / viewport resize invalidates the CSS coordinates captured at gesture start.
+  function cancelGestures() {
+    if (stretch) { stretch.stop(); stretch = null; }
+    if (press) {
+      if (press.mode === 'drag') core.releaseGrab(press.a);
+      if (press.mode === 'squash' && press.a) press.a.squashing = false;
+    }
+    clearLocalGesture();
+    core.stopLift();
+    core.stopRain();
+    core.bubbleUp();
+    core.clearHover();
+    core.setHoverPoint(null);
+  }
+
   function onPauseChange(paused) {
     if (paused) {
       clearLocalGesture();
@@ -269,12 +284,14 @@ export function createDetail(core) {
   }
 
   function layout() {}
+  function onResize() { cancelGestures(); }
 
   return {
     name: 'detail',
     mount,
     unmount,
     layout,
+    onResize,
     update,
     onPointerDown,
     onPointerMove,

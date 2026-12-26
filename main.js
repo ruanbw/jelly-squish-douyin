@@ -61,9 +61,14 @@ function syncHudState() {
   hud.setState(currentSnapshot(), wantedScene, core.getHudState());
 }
 
+let lastLayoutW = 0;
+let lastLayoutH = 0;
 function relayout() {
   const w = window.innerWidth || 1;
   const h = window.innerHeight || 1;
+  const sizeChanged = w !== lastLayoutW || h !== lastLayoutH;
+  lastLayoutW = w;
+  lastLayoutH = h;
   const snap = currentSnapshot();
   core.applyFraming(snap, wantedScene);
   core.resize();
@@ -71,6 +76,9 @@ function relayout() {
   hud.setState(snap, wantedScene, core.getHudState());
   hud.forceLayout();
   if (active && active.layout) active.layout(snap);
+  // Viewport dimensions changed (rotation / resize): coordinates captured by an in-flight
+  // gesture are in the old space, so let the scene cancel them.
+  if (sizeChanged && active && active.onResize) active.onResize(w, h);
   // core.resize() resets the drawing buffer; redraw once so a resize while paused (loop stopped)
   // does not leave the canvas blank and the HUD hit rects stale.
   core.renderOnce();

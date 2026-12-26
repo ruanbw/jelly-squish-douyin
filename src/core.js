@@ -74,6 +74,26 @@ export function createCore(canvas) {
   controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
   controls.enabled = false;
 
+  // Tray corners relative to the home camera: |x|/depth and |y|/depth. updateFraming uses these
+  // to fit the whole tray inside the safe box for any viewport aspect (not just landscape).
+  const fitFwd = new THREE.Vector3().subVectors(controls.target, camHome).normalize();
+  const fitRight = new THREE.Vector3().crossVectors(fitFwd, new THREE.Vector3(0, 1, 0)).normalize();
+  const fitUp = new THREE.Vector3().crossVectors(fitRight, fitFwd).normalize();
+  let trayRatioX = 0;
+  let trayRatioY = 0;
+  {
+    const ex = HALF_X + WALL_T;
+    const ez = HALF_Z + WALL_T;
+    const v = new THREE.Vector3();
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const sy of [0, 0.5]) {
+      v.set(sx * ex - camHome.x, sy - camHome.y, sz * ez - camHome.z);
+      const depth = v.dot(fitFwd);
+      if (depth <= 0.01) continue;
+      trayRatioX = Math.max(trayRatioX, Math.abs(v.dot(fitRight)) / depth);
+      trayRatioY = Math.max(trayRatioY, Math.abs(v.dot(fitUp)) / depth);
+    }
+  }
+
   // ---------- world ----------
   const env = createDreamWorld({ scene, renderer });
   const { tray, rims } = env;
@@ -992,8 +1012,10 @@ export function createCore(canvas) {
 
   // camera framing inside the safe area (setViewOffset shifts the picture centre; fov widens when
   // the free box is small so the whole tray stays visible in Feed/Detail safe regions)
+  const BASE_FOV = 33;
+  const MAX_FOV = 100;
+  const FRAMING_MARGIN = 1.04;
   let framingSnapshot = null;
-  let framingScene = 'feed';
   function subtractRect(rect, avoid) {
     const left = Math.max(rect.left, avoid.left);
     const top = Math.max(rect.top, avoid.top);
@@ -1025,28 +1047,26 @@ export function createCore(canvas) {
 
   function updateFraming() {
     const W = viewW(), H = viewH();
-    if (framingSnapshot === undefined || framingSnapshot === null) {
-      camera.clearViewOffset();
-      camera.fov = 33;
-      camera.updateProjectionMatrix();
-      return;
-    }
     const box = largestSafeBox(W, H, framingSnapshot);
     const cx = (box.left + box.right) / 2;
     const cy = (box.top + box.bottom) / 2;
-    const fx = (box.right - box.left) / W;
-    const fy = (box.bottom - box.top) / H;
+    const fx = Math.max(0.05, (box.right - box.left) / W);
+    const fy = Math.max(0.05, (box.bottom - box.top) / H);
     const free = Math.max(0.35, Math.min(fx, fy));
     const scale = Math.min(1.85, Math.max(1, 1 / free));
-    const baseFov = 33;
-    const fov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(baseFov / 2)) * scale) * 180 / Math.PI;
-    camera.fov = fov;
+    const baseTan = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * scale;
+    // Portrait (aspect < 1) needs the tray fitted horizontally as well; widening the vertical
+    // FOV by the safe-box fraction alone still crops the left/right edges. Take the larger of
+    // the base and fit values so landscape framing stays exactly as tuned.
+    const aspect = W / Math.max(1, H);
+    const fitTan = Math.max(trayRatioX / (aspect * fx), trayRatioY / fy) * FRAMING_MARGIN;
+    const tanHalf = Math.min(Math.tan(THREE.MathUtils.degToRad(MAX_FOV / 2)), Math.max(baseTan, fitTan));
+    camera.fov = 2 * Math.atan(tanHalf) * 180 / Math.PI;
     camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H);
     camera.updateProjectionMatrix();
   }
-  core.applyFraming = (snapshot, sceneName) => {
+  core.applyFraming = (snapshot) => {
     framingSnapshot = snapshot;
-    framingScene = sceneName;
     updateFraming();
   };
 
